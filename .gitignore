@@ -8,3 +8,7 @@ venv/
 .vscode/
 .streamlit/secrets.toml
 .DS_Store
+.venv/
+.venv_ann/
+__pycache__/
+.ipynb_checkpoints/
