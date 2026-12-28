@@ -7,7 +7,7 @@ import tensorflow as tf
 from pathlib import Path
 
 # ==========================================
-# 1. KONFIGURASI
+# 1. KONFIGURASI APLIKASI
 # ==========================================
 
 st.set_page_config(
@@ -24,18 +24,20 @@ DATA_PATH = ROOT / "data" / "student_dropout.csv"
 
 
 # ==========================================
-# 2. LOAD ANN DAN PREPROCESSING
+# 2. LOAD MODEL ANN
 # ==========================================
 
 @st.cache_resource
 def load_ann():
-    net = tf.keras.models.load_model(
-        ANN_PATH, compile=False
+    model = tf.keras.models.load_model(
+        ANN_PATH,
+        compile=False
     )
+
     bundle = joblib.load(PREP_PATH)
 
     return (
-        net,
+        model,
         bundle["preprocessor"],
         bundle["label_encoder"],
         list(bundle["feature_columns"])
@@ -55,6 +57,7 @@ try:
         columns=["Target"],
         errors="ignore"
     )
+
     reference_X.columns = (
         reference_X.columns.astype(str).str.strip()
     )
@@ -79,6 +82,7 @@ except Exception as e:
 # ==========================================
 
 def predict_ann(data):
+
     X = preprocessor.transform(
         data[feature_columns]
     )
@@ -89,7 +93,8 @@ def predict_ann(data):
     X = np.asarray(X, dtype=np.float32)
 
     probabilities = model.predict(
-        X, verbose=0
+        X,
+        verbose=0
     )
 
     predictions = label_encoder.inverse_transform(
@@ -100,7 +105,7 @@ def predict_ann(data):
 
 
 # ==========================================
-# 4. NAMA FITUR BAHASA INDONESIA
+# 4. KELOMPOK FITUR
 # ==========================================
 
 categorical_features = [
@@ -126,6 +131,11 @@ binary_features = [
     "International"
 ]
 
+
+# ==========================================
+# 5. TERJEMAHAN 36 FITUR
+# ==========================================
+
 LABEL_ID = {
     "Marital Status": "Status Pernikahan",
     "Application mode": "Jalur Pendaftaran",
@@ -133,13 +143,13 @@ LABEL_ID = {
     "Course": "Program Studi",
     "Daytime/evening attendance": "Waktu Perkuliahan",
     "Previous qualification": "Pendidikan Sebelumnya",
-    "Previous qualification (grade)": "Nilai Pendidikan Sebelumnya",
+    "Previous qualification (grade)": "Nilai Pendidikan Sebelumnya (0-200)",
     "Nacionality": "Kewarganegaraan",
-    "Mother's qualification": "Pendidikan Ibu",
-    "Father's qualification": "Pendidikan Ayah",
+    "Mother's qualification": "Pendidikan Terakhir Ibu",
+    "Father's qualification": "Pendidikan Terakhir Ayah",
     "Mother's occupation": "Pekerjaan Ibu",
     "Father's occupation": "Pekerjaan Ayah",
-    "Admission grade": "Nilai Seleksi Masuk",
+    "Admission grade": "Nilai Seleksi Masuk (0-200)",
     "Displaced": "Status Pindah Domisili",
     "Educational special needs": "Kebutuhan Pendidikan Khusus",
     "Debtor": "Memiliki Tunggakan",
@@ -175,9 +185,76 @@ LABEL_ID = {
     "Curricular units 2nd sem (without evaluations)":
         "Semester 2 - Tanpa Evaluasi",
 
-    "Unemployment rate": "Tingkat Pengangguran",
-    "Inflation rate": "Tingkat Inflasi",
+    "Unemployment rate": "Tingkat Pengangguran (%)",
+    "Inflation rate": "Tingkat Inflasi (%)",
     "GDP": "Indikator PDB"
+}
+
+
+# ==========================================
+# 6. ARTI KODE KATEGORI
+# ==========================================
+
+pendidikan_ortu = {
+    1: "Pendidikan Menengah / SMA",
+    2: "Sarjana",
+    3: "Gelar Pendidikan Tinggi",
+    4: "Magister",
+    5: "Doktor",
+    6: "Pernah Mengikuti Pendidikan Tinggi",
+    9: "Kelas 12 Tidak Selesai",
+    10: "Kelas 11 Tidak Selesai",
+    11: "Kelas 7 Sistem Lama",
+    12: "Pendidikan Kelas 11 Lainnya",
+    14: "Kelas 10",
+    19: "Pendidikan Dasar Siklus Ketiga",
+    22: "Pendidikan Teknik Profesional",
+    26: "Kelas 7",
+    27: "Pendidikan Menengah Siklus Kedua",
+    29: "Kelas 9 Tidak Selesai",
+    30: "Kelas 8",
+    34: "Tidak Diketahui",
+    35: "Tidak Dapat Membaca dan Menulis",
+    36: "Dapat Membaca, Pendidikan Dasar Belum Selesai",
+    37: "Pendidikan Dasar Siklus Pertama",
+    38: "Pendidikan Dasar Siklus Kedua",
+    39: "Spesialisasi Teknologi",
+    40: "Pendidikan Tinggi Siklus Pertama",
+    41: "Studi Tinggi Spesialis",
+    42: "Pendidikan Teknik Tinggi Profesional",
+    43: "Magister Siklus Kedua",
+    44: "Doktor Siklus Ketiga"
+}
+
+pekerjaan_ortu = {
+    0: "Pelajar / Mahasiswa",
+    1: "Pimpinan dan Manajer",
+    2: "Tenaga Profesional",
+    3: "Teknisi dan Tenaga Menengah",
+    4: "Staf Administrasi",
+    5: "Pekerja Layanan dan Penjualan",
+    6: "Petani dan Pekerja Pertanian Terampil",
+    7: "Pekerja Terampil Industri dan Konstruksi",
+    8: "Operator Mesin",
+    9: "Pekerja Tidak Terampil",
+    10: "Anggota Militer",
+    90: "Situasi Pekerjaan Lain",
+    99: "Tidak Tercatat",
+    122: "Tenaga Kesehatan Profesional",
+    123: "Guru",
+    125: "Tenaga Profesional Teknologi Informasi",
+    131: "Teknisi Sains dan Teknik",
+    132: "Teknisi Bidang Kesehatan",
+    141: "Staf Kantor dan Sekretaris",
+    143: "Staf Data dan Keuangan",
+    151: "Pekerja Layanan Pribadi",
+    152: "Tenaga Penjualan",
+    153: "Pekerja Perawatan Pribadi",
+    171: "Pekerja Konstruksi Terampil",
+    191: "Petugas Kebersihan",
+    192: "Pekerja Pertanian Tidak Terampil",
+    193: "Pekerja Industri dan Transportasi Tidak Terampil",
+    194: "Asisten Penyiapan Makanan"
 }
 
 KATEGORI_ID = {
@@ -189,40 +266,133 @@ KATEGORI_ID = {
         5: "Hidup Bersama",
         6: "Berpisah Secara Hukum"
     },
+
+    "Application mode": {
+        1: "Jalur Umum Tahap Pertama",
+        2: "Jalur Peraturan 612/93",
+        5: "Jalur Khusus Kepulauan Azores",
+        7: "Pemegang Gelar Pendidikan Tinggi Lain",
+        15: "Mahasiswa Internasional",
+        16: "Jalur Khusus Kepulauan Madeira",
+        17: "Jalur Umum Tahap Kedua",
+        18: "Jalur Umum Tahap Ketiga",
+        39: "Jalur Usia di Atas 23 Tahun",
+        42: "Transfer",
+        43: "Pindah Program Studi",
+        44: "Lulusan Spesialisasi Teknologi",
+        51: "Pindah Institusi / Program Studi",
+        53: "Pemegang Diploma Program Singkat",
+        57: "Pindah Institusi / Program Studi Internasional"
+    },
+
+    "Course": {
+        33: "Teknologi Produksi Biofuel",
+        171: "Desain Animasi dan Multimedia",
+        8014: "Pelayanan Sosial - Kelas Malam",
+        9003: "Agronomi",
+        9070: "Desain Komunikasi",
+        9085: "Keperawatan Hewan",
+        9119: "Teknik Informatika",
+        9130: "Budidaya dan Pengelolaan Kuda",
+        9147: "Manajemen",
+        9238: "Pelayanan Sosial",
+        9254: "Pariwisata",
+        9500: "Keperawatan",
+        9556: "Kesehatan Gigi dan Mulut",
+        9670: "Manajemen Periklanan dan Pemasaran",
+        9773: "Jurnalistik dan Komunikasi",
+        9853: "Pendidikan Dasar",
+        9991: "Manajemen - Kelas Malam"
+    },
+
+    "Previous qualification": {
+        1: "Pendidikan Menengah / SMA",
+        2: "Sarjana",
+        3: "Gelar Pendidikan Tinggi",
+        4: "Magister",
+        5: "Doktor",
+        6: "Pernah Mengikuti Pendidikan Tinggi",
+        9: "Kelas 12 Tidak Selesai",
+        10: "Kelas 11 Tidak Selesai",
+        12: "Pendidikan Kelas 11 Lainnya",
+        14: "Kelas 10",
+        15: "Kelas 10 Tidak Selesai",
+        19: "Pendidikan Dasar Siklus Ketiga",
+        38: "Pendidikan Dasar Siklus Kedua",
+        39: "Spesialisasi Teknologi",
+        40: "Pendidikan Tinggi Siklus Pertama",
+        42: "Pendidikan Teknik Tinggi Profesional",
+        43: "Magister Siklus Kedua"
+    },
+
+    "Nacionality": {
+        1: "Portugal",
+        2: "Jerman",
+        6: "Spanyol",
+        11: "Italia",
+        13: "Belanda",
+        14: "Inggris",
+        17: "Lituania",
+        21: "Angola",
+        22: "Tanjung Verde",
+        24: "Guinea",
+        25: "Mozambik",
+        26: "Sao Tome dan Principe",
+        32: "Turki",
+        41: "Brasil",
+        62: "Rumania",
+        100: "Moldova",
+        101: "Meksiko",
+        103: "Ukraina",
+        105: "Rusia",
+        108: "Kuba",
+        109: "Kolombia"
+    },
+
+    "Mother's qualification": pendidikan_ortu,
+    "Father's qualification": pendidikan_ortu,
+
+    "Mother's occupation": pekerjaan_ortu,
+    "Father's occupation": pekerjaan_ortu,
+
     "Gender": {
         0: "Perempuan",
         1: "Laki-laki"
     },
-    "Scholarship holder": {
-        0: "Tidak",
-        1: "Ya"
-    },
-    "Debtor": {
-        0: "Tidak",
-        1: "Ya"
-    },
-    "Tuition fees up to date": {
-        0: "Tidak",
-        1: "Ya"
-    },
+
     "Daytime/evening attendance": {
         0: "Kuliah Malam",
         1: "Kuliah Siang"
     },
+
+    "Scholarship holder": {
+        0: "Tidak",
+        1: "Ya"
+    },
+
+    "Debtor": {
+        0: "Tidak",
+        1: "Ya"
+    },
+
+    "Tuition fees up to date": {
+        0: "Tidak",
+        1: "Ya"
+    },
+
     "Displaced": {
         0: "Tidak",
         1: "Ya"
     },
+
     "Educational special needs": {
         0: "Tidak",
         1: "Ya"
     },
+
     "International": {
         0: "Tidak",
         1: "Ya"
-    },
-    "Course": {
-        9500: "Keperawatan"
     }
 }
 
@@ -233,36 +403,51 @@ STATUS = {
 }
 
 
+# ==========================================
+# 7. FUNGSI BANTUAN
+# ==========================================
+
 def format_option(column, value):
+
     meaning = KATEGORI_ID.get(
         column, {}
     ).get(value)
 
-    if meaning:
+    if meaning is not None:
         return f"{value} - {meaning}"
 
     return f"Kode {value}"
 
 
 def default_profile():
+
     result = {}
 
     for column in feature_columns:
+
         series = reference_X[column]
 
         if column in categorical_features + binary_features:
+
             result[column] = series.mode().iloc[0]
 
         elif pd.api.types.is_integer_dtype(series):
-            result[column] = int(round(series.median()))
+
+            result[column] = int(
+                round(series.median())
+            )
 
         else:
-            result[column] = float(series.median())
+
+            result[column] = float(
+                series.median()
+            )
 
     return result
 
 
 def show_result(prediction, probabilities):
+
     status = str(prediction)
     text = STATUS.get(status, status)
 
@@ -299,7 +484,7 @@ def show_result(prediction, probabilities):
 
 
 # ==========================================
-# 5. HEADER
+# 8. HALAMAN UTAMA
 # ==========================================
 
 st.title("🎓 Prediksi Status Akademik Mahasiswa")
@@ -314,15 +499,26 @@ st.divider()
 
 col1, col2, col3 = st.columns(3)
 
-col1.metric("Model Aktif", "ANN (Deep Learning)")
-col2.metric("Jumlah Fitur", len(feature_columns))
-col3.metric("Jumlah Kelas", len(label_encoder.classes_))
+col1.metric(
+    "Model Aktif",
+    "ANN (Deep Learning)"
+)
+
+col2.metric(
+    "Jumlah Fitur",
+    len(feature_columns)
+)
+
+col3.metric(
+    "Jumlah Kelas",
+    len(label_encoder.classes_)
+)
 
 st.divider()
 
 
 # ==========================================
-# 6. TAB APLIKASI
+# 9. TAB APLIKASI
 # ==========================================
 
 tab1, tab2 = st.tabs([
@@ -332,7 +528,7 @@ tab1, tab2 = st.tabs([
 
 
 # ==========================================
-# 7. PREDIKSI CEPAT
+# 10. PREDIKSI CEPAT
 # ==========================================
 
 with tab1:
@@ -355,6 +551,7 @@ with tab1:
         kiri, kanan = st.columns(2)
 
         with kiri:
+
             nilai1 = st.number_input(
                 "Nilai Semester 1 (0-20)",
                 min_value=0.0,
@@ -370,6 +567,7 @@ with tab1:
             )
 
         with kanan:
+
             nilai2 = st.number_input(
                 "Nilai Semester 2 (0-20)",
                 min_value=0.0,
@@ -393,11 +591,21 @@ with tab1:
 
         data = default_profile()
 
-        data["Curricular units 1st sem (grade)"] = nilai1
-        data["Curricular units 1st sem (approved)"] = lulus1
+        data[
+            "Curricular units 1st sem (grade)"
+        ] = nilai1
 
-        data["Curricular units 2nd sem (grade)"] = nilai2
-        data["Curricular units 2nd sem (approved)"] = lulus2
+        data[
+            "Curricular units 1st sem (approved)"
+        ] = lulus1
+
+        data[
+            "Curricular units 2nd sem (grade)"
+        ] = nilai2
+
+        data[
+            "Curricular units 2nd sem (approved)"
+        ] = lulus2
 
         input_df = pd.DataFrame(
             [data],
@@ -405,11 +613,14 @@ with tab1:
         )
 
         try:
+
             predictions, probabilities = predict_ann(
                 input_df
             )
 
-            st.subheader(f"Hasil Prediksi: {nama}")
+            st.subheader(
+                f"Hasil Prediksi: {nama}"
+            )
 
             show_result(
                 predictions[0],
@@ -422,15 +633,24 @@ with tab1:
             )
 
         except Exception as e:
+
             st.error(f"Prediksi gagal: {e}")
 
     st.divider()
 
     # ======================================
-    # 8. PREDIKSI MANUAL
+    # 11. PREDIKSI MANUAL
     # ======================================
 
-    st.subheader("📝 Prediksi Manual (36 Fitur)")
+    st.subheader(
+        "📝 Prediksi Manual (36 Fitur)"
+    )
+
+    st.info(
+        "Seluruh nama fitur dan sebagian besar "
+        "kode kategori sudah diterjemahkan "
+        "ke Bahasa Indonesia."
+    )
 
     with st.expander(
         "Buka Form Prediksi Lengkap"
@@ -446,7 +666,11 @@ with tab1:
                 with cols[i % 2]:
 
                     series = reference_X[feature]
-                    label = LABEL_ID.get(feature, feature)
+
+                    label = LABEL_ID.get(
+                        feature,
+                        feature
+                    )
 
                     if feature in categorical_features + binary_features:
 
@@ -499,11 +723,14 @@ with tab1:
         )
 
         try:
+
             predictions, probabilities = predict_ann(
                 input_df
             )
 
-            st.subheader("Hasil Prediksi Manual")
+            st.subheader(
+                "Hasil Prediksi Manual"
+            )
 
             show_result(
                 predictions[0],
@@ -511,16 +738,19 @@ with tab1:
             )
 
         except Exception as e:
+
             st.error(f"Prediksi gagal: {e}")
 
 
 # ==========================================
-# 9. BATCH PREDICTION
+# 12. BATCH PREDICTION
 # ==========================================
 
 with tab2:
 
-    st.subheader("📂 Prediksi Banyak Mahasiswa")
+    st.subheader(
+        "📂 Prediksi Banyak Mahasiswa"
+    )
 
     st.write(
         "Upload CSV berisi 36 kolom fitur asli "
@@ -535,6 +765,7 @@ with tab2:
     if uploaded is not None:
 
         try:
+
             batch_df = pd.read_csv(
                 uploaded,
                 sep=";",
@@ -561,6 +792,7 @@ with tab2:
             ]
 
             if missing:
+
                 st.error(
                     f"Kolom tidak ditemukan: {missing}"
                 )
@@ -577,6 +809,7 @@ with tab2:
                 X_batch.columns = feature_columns
 
                 for col in feature_columns:
+
                     X_batch[col] = pd.to_numeric(
                         X_batch[col],
                         errors="coerce"
@@ -585,11 +818,13 @@ with tab2:
                 if X_batch.isna().any().any():
 
                     st.error(
-                        "CSV memiliki nilai kosong atau "
-                        "data bukan angka."
+                        "CSV memiliki nilai kosong "
+                        "atau data bukan angka."
                     )
 
-                elif st.button("🚀 Jalankan Prediksi"):
+                elif st.button(
+                    "🚀 Jalankan Prediksi"
+                ):
 
                     predictions, probabilities = predict_ann(
                         X_batch
@@ -605,6 +840,7 @@ with tab2:
                     for i, label in enumerate(
                         label_encoder.classes_
                     ):
+
                         results[
                             f"Probabilitas_{label}"
                         ] = probabilities[:, i]
@@ -632,11 +868,14 @@ with tab2:
                     )
 
         except Exception as e:
-            st.error(f"Gagal memproses CSV: {e}")
+
+            st.error(
+                f"Gagal memproses CSV: {e}"
+            )
 
 
 # ==========================================
-# 10. FOOTER
+# 13. FOOTER
 # ==========================================
 
 st.divider()
