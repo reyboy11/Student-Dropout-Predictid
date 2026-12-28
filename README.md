@@ -14,7 +14,7 @@ Proyek ini mengimplementasikan algoritma Logistic Regression dan Random Forest u
 
 ## 🌐 Live Demo
 
-🔗 **Link Aplikasi Streamlit:** Coming Soon
+🔗 **https://student-dropout-predictid-nqyywrqrhptytyapjvqspi.streamlit.app/:** Coming Soon
 
 ## 🎯 Tujuan Proyek
 
