@@ -1,226 +1,252 @@
 
 # 🎓 Student Dropout & Academic Success Prediction
 
-![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)
-![Scikit-Learn](https://img.shields.io/badge/Scikit_Learn-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white)
-![Pandas](https://img.shields.io/badge/Pandas-150458?style=for-the-badge&logo=pandas&logoColor=white)
+**Klasifikasi status akademik mahasiswa menggunakan Machine Learning dan Deep Learning dengan aplikasi prediksi berbasis Streamlit.**
 
-## 📖 Deskripsi Proyek
-
-Student Dropout & Academic Success Prediction merupakan proyek Machine Learning dalam domain pendidikan (Education) yang bertujuan untuk memprediksi status akademik mahasiswa berdasarkan karakteristik demografis, kondisi sosial ekonomi, informasi pendaftaran, dan performa akademik.
-
-Proyek ini mengimplementasikan algoritma Logistic Regression dan Random Forest untuk melakukan klasifikasi status akademik mahasiswa. Model diintegrasikan ke dalam aplikasi berbasis web menggunakan Streamlit agar dapat digunakan secara interaktif.
+[![Python](https://img.shields.io/badge/Python-3.11-blue?logo=python)](https://www.python.org/)
+[![Scikit-learn](https://img.shields.io/badge/Scikit--learn-Machine%20Learning-orange)](https://scikit-learn.org/)
+[![TensorFlow](https://img.shields.io/badge/TensorFlow-Deep%20Learning-orange?logo=tensorflow)](https://www.tensorflow.org/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-Live%20Demo-FF4B4B?logo=streamlit&logoColor=white)](https://student-dropout-predictid-nqyywrqrhptytyapjvqspi.streamlit.app/)
 
 ## 🌐 Live Demo
 
-🔗 **https://student-dropout-predictid-nqyywrqrhptytyapjvqspi.streamlit.app/:** Coming Soon
+**[🚀 Buka Aplikasi Student Dropout Prediction](https://student-dropout-predictid-nqyywrqrhptytyapjvqspi.streamlit.app/)**
 
-## 🎯 Tujuan Proyek
+Aplikasi mendukung prediksi satu mahasiswa (*single prediction*) dan prediksi banyak mahasiswa melalui unggahan CSV (*batch prediction*). Aplikasi saat ini menggunakan model dari `models/best_model.pkl`. Model ANN merupakan eksperimen terpisah dan **belum diintegrasikan ke aplikasi Streamlit**.
 
-- Mengidentifikasi status akademik mahasiswa menggunakan Machine Learning.
-- Menerapkan preprocessing pada data tabular.
-- Membandingkan performa algoritma klasifikasi.
-- Mengevaluasi model menggunakan berbagai metrik evaluasi.
-- Mengintegrasikan model ke dalam aplikasi berbasis web.
+## 📖 Deskripsi Proyek
+
+Proyek ini mengembangkan sistem klasifikasi untuk memperkirakan status akademik mahasiswa berdasarkan informasi demografis, sosial ekonomi, riwayat pendaftaran, dan capaian akademik. Terdapat tiga kategori prediksi, yaitu **Dropout**, **Enrolled**, dan **Graduate**.
+
+Eksperimen membandingkan dua algoritma Machine Learning konvensional, **Logistic Regression** dan **Random Forest**, dengan satu pendekatan Deep Learning, **Artificial Neural Network (ANN)**. Model dievaluasi dengan pembagian data terstratifikasi serta *Stratified 5-Fold Cross Validation*. Aplikasi Streamlit disediakan sebagai demonstrasi pemanfaatan model terlatih.
+
+## 🎯 Tujuan
+
+- Mengolah dataset pendidikan berbentuk tabular untuk klasifikasi multikelas.
+- Menerapkan preprocessing sesuai karakteristik fitur.
+- Melatih dan membandingkan Logistic Regression, Random Forest, serta ANN.
+- Mengevaluasi model menggunakan Accuracy, F1 Macro, F1 Weighted, Classification Report, dan Confusion Matrix.
+- Menyediakan antarmuka prediksi melalui Streamlit.
 
 ## 📊 Dataset
 
-Dataset yang digunakan adalah **Predict Students' Dropout and Academic Success** yang diperoleh dari UCI Machine Learning Repository.
+Dataset yang digunakan adalah **[Predict Students' Dropout and Academic Success](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success)** dari UCI Machine Learning Repository.
 
 | Informasi | Keterangan |
 |---|---|
 | Domain | Education |
-| Tipe Data | Tabular |
-| Jumlah Data | 4.424 |
-| Jumlah Fitur | 36 |
-| Jumlah Kelas | 3 |
-| Data Training | 3.539 |
-| Data Testing | 885 |
-| Rasio Pembagian | 80:20 |
+| Jenis data | Tabular |
+| Jumlah observasi | 4.424 mahasiswa |
+| Jumlah fitur awal | 36 |
+| Target | 3 kelas |
+| Training | 3.539 observasi (80%) |
+| Testing | 885 observasi (20%) |
+| Pembagian | Stratified, `random_state=42` |
 
 ### Kelas Target
 
 | Kelas | Deskripsi |
 |---|---|
-| Dropout | Mahasiswa yang berhenti menempuh pendidikan |
-| Enrolled | Mahasiswa yang masih terdaftar aktif |
-| Graduate | Mahasiswa yang telah menyelesaikan pendidikan |
+| `Dropout` | Mahasiswa yang tidak melanjutkan studi hingga lulus |
+| `Enrolled` | Mahasiswa yang masih terdaftar |
+| `Graduate` | Mahasiswa yang telah menyelesaikan studi |
 
-🔗 **Sumber Dataset:**
+Dataset memuat informasi akademik semester pertama dan kedua. Karena itu, prediksi tidak dapat dianggap sebagai deteksi sejak hari pertama mahasiswa masuk perguruan tinggi.
 
-https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success
+## 🔄 Metodologi
 
-## 🧠 Algoritma Machine Learning
+```mermaid
+flowchart TD
+    A[Dataset UCI] --> B[Exploratory Data Analysis]
+    B --> C[Identifikasi 36 Fitur]
+    C --> D[Stratified Train-Test Split 80:20]
+    D --> E[Preprocessing]
+    E --> F[Logistic Regression]
+    E --> G[Random Forest]
+    E --> H[ANN Deep Learning]
+    F --> I[Stratified 5-Fold Cross Validation]
+    G --> I
+    H --> I
+    I --> J[Perbandingan dan Evaluasi]
+    J --> K[Model Klasik Tersimpan dalam best_model.pkl]
+    K --> L[Streamlit]
+```
+
+### Data Preprocessing
+
+Preprocessing disusun menggunakan `ColumnTransformer` dari Scikit-learn.
+
+| Kelompok fitur | Jumlah fitur awal | Teknik |
+|---|---:|---|
+| Kategorikal nominal | 9 | One-Hot Encoding |
+| Biner | 8 | Passthrough |
+| Numerik | 19 | StandardScaler |
+| **Total** | **36** | |
+
+Jumlah kolom hasil transformasi dapat melebihi 36 karena proses One-Hot Encoding. Pada ANN, hasil transformasi juga dikonversi ke array numerik yang kompatibel dengan Keras.
+
+## 🧠 Model yang Digunakan
 
 ### 1. Logistic Regression
 
-Algoritma klasifikasi yang digunakan untuk memperkirakan probabilitas keanggotaan suatu data terhadap kelas target berdasarkan fitur masukan.
+Algoritma klasifikasi linear yang memperkirakan probabilitas kelas dari fitur masukan. Implementasi menggunakan `max_iter=2000` dan `class_weight="balanced"`.
 
 ### 2. Random Forest
 
-Algoritma ensemble learning yang menggabungkan sejumlah Decision Tree untuk menghasilkan prediksi klasifikasi.
+Algoritma *ensemble* berbasis kumpulan Decision Tree. Implementasi menggunakan `n_estimators=300`, `class_weight="balanced"`, dan `random_state=42`.
 
-## ⚙️ Alur Pengembangan
+### 3. Artificial Neural Network (ANN) — Deep Learning
 
-```mermaid
-graph TD
-    A[Dataset] --> B[Exploratory Data Analysis]
-    B --> C[Feature Identification]
-    C --> D[Data Splitting]
-    D --> E[Data Preprocessing]
-    E --> F[Model Training]
-    F --> G[Logistic Regression]
-    F --> H[Random Forest]
-    G --> I[Cross Validation]
-    H --> I
-    I --> J[Model Evaluation]
-    J --> K[Model Integration]
-    K --> L[Streamlit Application]
+Model jaringan saraf *feedforward* dibangun dengan TensorFlow/Keras. Arsitektur eksperimen:
+
+```text
+Input (fitur setelah preprocessing)
+  ↓
+Dense (128 neuron, ReLU)
+  ↓
+Dropout (0.30)
+  ↓
+Dense (64 neuron, ReLU)
+  ↓
+Dropout (0.20)
+  ↓
+Dense (32 neuron, ReLU)
+  ↓
+Dense (3 neuron, Softmax)
 ```
 
-## 🔄 Data Preprocessing
+Konfigurasi pelatihan ANN mencakup optimizer **Adam**, loss **Sparse Categorical Crossentropy**, `batch_size=32`, maksimum 100 epoch saat pemilihan epoch, `EarlyStopping`, dan pembobotan kelas. Eksperimen ANN juga menggunakan 5-fold cross-validation dengan validasi internal terpisah untuk *early stopping*.
 
-Tahapan preprocessing dilakukan menggunakan Scikit-Learn Pipeline untuk menjaga konsistensi transformasi data selama pelatihan dan prediksi.
+## 📈 Hasil Evaluasi
 
-| Teknik | Jumlah Fitur |
-|---|---:|
-| One-Hot Encoding | 9 |
-| Binary Passthrough | 8 |
-| StandardScaler | 19 |
-| **Total** | **36** |
+### Perbandingan Tiga Model — Cross Validation
 
-## 📈 Hasil Evaluasi Model
+Nilai berikut berasal dari berkas [`models/cross_validation_three_models.csv`](models/cross_validation_three_models.csv), yang mencatat eksperimen perbandingan tiga model terbaru.
 
-Evaluasi dilakukan menggunakan metode **5-Fold Stratified Cross Validation**.
-
-| Model | Accuracy | F1 Macro | F1 Weighted |
+| Model | Accuracy CV | F1 Macro CV | F1 Weighted CV |
 |---|---:|---:|---:|
-| Logistic Regression | 75,13% | 0,7095 | 0,7591 |
-| Random Forest | 77,22% | 0,7204 | 0,7706 |
+| Logistic Regression | 75,13% | **0,7095** | 0,7591 |
+| ANN (Deep Learning) | 75,84% | 0,7068 | **0,7607** |
+| Random Forest | **77,20%** | 0,6800 | 0,7505 |
 
-Berdasarkan hasil cross-validation, Random Forest memperoleh nilai F1 Macro tertinggi sebesar 0,7204.
+**Interpretasi:** Random Forest memperoleh Accuracy CV tertinggi, sedangkan Logistic Regression memperoleh F1 Macro CV tertinggi pada tabel eksperimen tiga model. F1 Macro penting karena memberikan bobot yang sama terhadap seluruh kelas saat distribusi kelas tidak seimbang.
 
-### Hasil Pengujian Random Forest
+**Catatan konsistensi eksperimen:** Berkas evaluasi lama untuk dua model pernah mencatat F1 Macro CV Random Forest sebesar **0,7204**, berbeda dari **0,6800** pada tabel tiga model. Perbedaan ini belum ditelusuri sepenuhnya sehingga keduanya tidak boleh disajikan sebagai hasil eksperimen yang identik. Nilai pada tabel di atas mengikuti CSV tiga model yang diunggah terakhir.
 
-| Metrik | Hasil |
+### Evaluasi Data Testing dari Eksperimen Awal
+
+Pada pengujian Random Forest yang tersimpan dalam notebook awal, diperoleh:
+
+| Metrik | Nilai |
 |---|---:|
 | Accuracy | 76,16% |
-| Precision Macro | 71,19% |
-| Recall Macro | 70,40% |
-| F1 Macro | 70,64% |
-| F1 Weighted | 76,20% |
+| Precision Macro | 0,7119 |
+| Recall Macro | 0,7040 |
+| F1 Macro | 0,7064 |
+| F1 Weighted | 0,7620 |
 
-### Classification Report
+Hasil testing ini berasal dari **eksperimen awal model Random Forest**, bukan dari ANN dan bukan pengukuran ulang ketiga model.
 
-| Kelas | Precision | Recall | F1-Score |
-|---|---:|---:|---:|
-| Dropout | 82,26% | 71,83% | 76,69% |
-| Enrolled | 48,24% | 51,57% | 49,85% |
-| Graduate | 83,08% | 87,78% | 85,37% |
+![Confusion Matrix Model Awal](models/confusion_matrix.png)
 
-### Confusion Matrix
+## 🚀 Fitur Aplikasi Streamlit
 
-![Confusion Matrix](models/confusion_matrix.png)
+- **Single Prediction:** mengisi karakteristik mahasiswa dan memperoleh satu prediksi status akademik.
+- **Prediction Probability:** melihat estimasi probabilitas untuk tiga kelas.
+- **Batch Prediction:** mengunggah data banyak mahasiswa dalam format CSV.
+- **Validasi input:** memeriksa kelengkapan kolom dan nilai data.
+- **Download Results:** mengunduh hasil batch prediction beserta probabilitas kelas.
 
-## 🚀 Fitur Aplikasi
+**Format batch CSV:** gunakan pemisah titik koma (`;`) dengan 36 kolom fitur yang sesuai dengan dataset. File contoh dapat dibuat berdasarkan header fitur pada `data/student_dropout.csv`, tanpa kolom `Target`.
 
-- **Single Prediction** — Melakukan prediksi status akademik satu mahasiswa.
-- **Batch Prediction** — Melakukan prediksi banyak mahasiswa melalui file CSV.
-- **Prediction Probability** — Menampilkan estimasi probabilitas setiap kelas.
-- **Data Validation** — Memeriksa kesesuaian data masukan.
-- **Download Results** — Mengunduh hasil prediksi dalam format CSV.
-- **Interactive Interface** — Antarmuka berbasis Streamlit.
+## 🛠️ Teknologi
 
-## 🛠️ Teknologi yang Digunakan
-
-| Teknologi | Kegunaan |
+| Teknologi | Penggunaan |
 |---|---|
 | Python | Bahasa pemrograman |
-| Pandas | Pengolahan data |
-| NumPy | Komputasi numerik |
-| Scikit-Learn | Pengembangan model |
-| Matplotlib | Visualisasi data |
-| Seaborn | Visualisasi statistik |
-| Joblib | Penyimpanan model |
-| Streamlit | Pengembangan aplikasi web |
-| Jupyter Notebook | Eksperimen Machine Learning |
-| GitHub | Version control |
+| Pandas dan NumPy | Pengolahan dan komputasi data |
+| Scikit-learn | Preprocessing, Logistic Regression, Random Forest, evaluasi |
+| TensorFlow / Keras | Model Deep Learning ANN |
+| Matplotlib dan Seaborn | Visualisasi |
+| Joblib | Penyimpanan model dan preprocessing |
+| Jupyter Notebook | Eksperimen dan pelatihan |
+| Streamlit | Aplikasi web |
+| Git dan GitHub | Version control dan repository |
 
 ## 📁 Struktur Repository
 
 ```text
-Student_Dropout_Prediction/
-│
+Student-Dropout-Predictid/
 ├── data/
 │   └── student_dropout.csv
-│
 ├── models/
 │   ├── best_model.pkl
 │   ├── logistic_regression.pkl
 │   ├── random_forest.pkl
-│   ├── classification_report.csv
+│   ├── ann_model.keras
+│   ├── ann_preprocessing.pkl
 │   ├── cross_validation_results.csv
+│   ├── cross_validation_three_models.csv
+│   ├── classification_report.csv
 │   └── confusion_matrix.png
-│
 ├── notebooks/
-│   └── student_dropout.ipynb
-│
+│   ├── student_dropout.ipynb
+│   └── student_dropout_with_ann.ipynb
 ├── app.py
 ├── requirements.txt
 ├── .gitignore
 └── README.md
 ```
 
-## 💻 Cara Menjalankan Aplikasi
+## 💻 Cara Menjalankan Aplikasi Secara Lokal
 
-### 1. Clone Repository
-
-```bash
-git clone URL_REPOSITORY
-cd Student_Dropout_Prediction
-```
-
-### 2. Install Dependencies
+### 1. Clone repository
 
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/reyboy11/Student-Dropout-Predictid.git
+cd Student-Dropout-Predictid
 ```
 
-### 3. Jalankan Aplikasi
+### 2. Install dependensi aplikasi
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### 3. Jalankan Streamlit
 
 ```bash
 python -m streamlit run app.py
 ```
 
-Aplikasi dapat diakses melalui:
+Buka alamat `http://localhost:8501` pada browser.
 
-```text
-http://localhost:8501
-```
+### Menjalankan Eksperimen ANN
 
-## ⚠️ Keterbatasan Proyek
+Eksperimen ANN tersedia pada [`notebooks/student_dropout_with_ann.ipynb`](notebooks/student_dropout_with_ann.ipynb). Gunakan **virtual environment terpisah dengan Python 3.11** dan install TensorFlow/Keras, Scikit-learn, NumPy, Pandas, Matplotlib, Seaborn, `ucimlrepo`, Joblib, dan Jupyter/ipykernel.
 
-Dataset yang digunakan memiliki 4.424 observasi. Jumlah tersebut masih berada di bawah ketentuan minimal 50.000 observasi apabila persyaratan tersebut diterapkan pada proyek ini.
+> `requirements.txt` di repository saat ini ditujukan untuk aplikasi Streamlit dan **belum menyertakan TensorFlow**. Jangan menambahkan TensorFlow ke environment deployment hanya untuk menjalankan model ANN yang belum diintegrasikan.
 
-Model juga menggunakan informasi akademik semester pertama dan kedua sehingga hasil prediksi tidak dapat langsung diinterpretasikan sebagai prediksi dini sejak mahasiswa pertama kali memasuki perguruan tinggi.
+## ⚠️ Keterbatasan
 
-Hasil prediksi merupakan estimasi berbasis Machine Learning dan tidak dimaksudkan sebagai satu-satunya dasar pengambilan keputusan akademik.
+1. Dataset memiliki 4.424 observasi, sehingga **belum memenuhi persyaratan minimal 50.000 baris** apabila persyaratan tersebut diterapkan pada tugas.
+2. Proporsi kelas tidak seimbang. Accuracy saja tidak cukup untuk menilai kualitas prediksi setiap kelas.
+3. Prediksi memanfaatkan capaian akademik semester pertama dan kedua, sehingga bukan prediksi pada saat awal pendaftaran semata.
+4. Perbedaan hasil cross-validation Random Forest pada dua versi eksperimen masih perlu diperiksa.
+5. Prediksi model merupakan estimasi statistik dan tidak digunakan sebagai satu-satunya dasar keputusan akademik.
 
 ## 📝 Kesimpulan
 
-Proyek ini mengimplementasikan tahapan pengembangan Machine Learning mulai dari pengolahan dataset, preprocessing, pelatihan model, evaluasi, hingga integrasi model ke dalam aplikasi Streamlit.
+Proyek ini mengimplementasikan alur klasifikasi tabular mulai dari pengambilan data, eksplorasi, preprocessing, pelatihan, evaluasi, penyimpanan model, hingga demonstrasi aplikasi. Penambahan ANN menunjukkan penerapan Deep Learning dan memungkinkan perbandingan dengan algoritma Machine Learning konvensional. Berdasarkan CSV perbandingan terbaru, belum ada satu model yang unggul pada seluruh metrik.
 
-Hasil eksperimen menunjukkan bahwa Machine Learning dapat dimanfaatkan untuk mengklasifikasikan status akademik mahasiswa berdasarkan karakteristik dan informasi akademik yang tersedia.
+## 🔗 Referensi
+
+- [UCI Machine Learning Repository — Predict Students' Dropout and Academic Success](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success)
+- [Scikit-learn Documentation](https://scikit-learn.org/stable/)
+- [TensorFlow Documentation](https://www.tensorflow.org/)
+- [Streamlit Documentation](https://docs.streamlit.io/)
 
 ---
 
-<div align="center">
-
-### 🎓 Student Dropout & Academic Success Prediction
-
-**Machine Learning | Education | Predictive Analytics**
-
-Developed for Machine Learning Final Project
-
-</div>
+**Student Dropout & Academic Success Prediction**  
+*Machine Learning · Deep Learning · Education · Streamlit*
