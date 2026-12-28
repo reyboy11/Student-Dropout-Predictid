@@ -3,78 +3,104 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import joblib
-
+import tensorflow as tf
 from pathlib import Path
 
-
 # ==========================================
-# 1. KONFIGURASI APLIKASI
+# 1. KONFIGURASI
 # ==========================================
 
 st.set_page_config(
-    page_title="Student Dropout Prediction",
+    page_title="Prediksi Status Akademik Mahasiswa",
     page_icon="🎓",
     layout="wide"
 )
 
-PROJECT_DIR = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent
 
-MODEL_PATH = PROJECT_DIR / "models" / "best_model.pkl"
-DATA_PATH = PROJECT_DIR / "data" / "student_dropout.csv"
+ANN_PATH = ROOT / "models" / "ann_model.keras"
+PREP_PATH = ROOT / "models" / "ann_preprocessing.pkl"
+DATA_PATH = ROOT / "data" / "student_dropout.csv"
 
 
 # ==========================================
-# 2. LOAD MODEL DAN DATASET
+# 2. LOAD ANN DAN PREPROCESSING
 # ==========================================
 
 @st.cache_resource
-def load_model():
-    return joblib.load(MODEL_PATH)
+def load_ann():
+    net = tf.keras.models.load_model(
+        ANN_PATH, compile=False
+    )
+    bundle = joblib.load(PREP_PATH)
+
+    return (
+        net,
+        bundle["preprocessor"],
+        bundle["label_encoder"],
+        list(bundle["feature_columns"])
+    )
 
 
 @st.cache_data
-def load_data():
+def load_dataset():
     return pd.read_csv(DATA_PATH)
 
 
 try:
-    bundle = load_model()
-    reference_df = load_data()
+    model, preprocessor, label_encoder, feature_columns = load_ann()
+    reference_df = load_dataset()
 
-    model = bundle["model"]
-    feature_columns = bundle["feature_columns"]
-    target_classes = bundle["target_classes"]
+    reference_X = reference_df.drop(
+        columns=["Target"],
+        errors="ignore"
+    )
+    reference_X.columns = (
+        reference_X.columns.astype(str).str.strip()
+    )
+
+    missing = [
+        col for col in feature_columns
+        if col not in reference_X.columns
+    ]
+
+    if missing:
+        raise ValueError(f"Fitur tidak ditemukan: {missing}")
+
+    reference_X = reference_X[feature_columns]
 
 except Exception as e:
-    st.error(f"Gagal memuat model atau dataset: {e}")
+    st.error(f"Gagal memuat ANN atau dataset: {e}")
     st.stop()
-
-
-reference_X = reference_df.drop(
-    columns=["Target"],
-    errors="ignore"
-)
-
-reference_X.columns = (
-    reference_X.columns.astype(str).str.strip()
-)
-
-missing_columns = [
-    col for col in feature_columns
-    if col not in reference_X.columns
-]
-
-if missing_columns:
-    st.error(
-        f"Kolom dataset tidak lengkap: {missing_columns}"
-    )
-    st.stop()
-
-reference_X = reference_X[feature_columns]
 
 
 # ==========================================
-# 3. KELOMPOK FITUR
+# 3. FUNGSI PREDIKSI ANN
+# ==========================================
+
+def predict_ann(data):
+    X = preprocessor.transform(
+        data[feature_columns]
+    )
+
+    if hasattr(X, "toarray"):
+        X = X.toarray()
+
+    X = np.asarray(X, dtype=np.float32)
+
+    probabilities = model.predict(
+        X, verbose=0
+    )
+
+    predictions = label_encoder.inverse_transform(
+        np.argmax(probabilities, axis=1)
+    )
+
+    return predictions, probabilities
+
+
+# ==========================================
+# 4. NAMA FITUR BAHASA INDONESIA
 # ==========================================
 
 categorical_features = [
@@ -100,687 +126,522 @@ binary_features = [
     "International"
 ]
 
-numeric_features = [
-    col for col in feature_columns
-    if col not in categorical_features + binary_features
-]
+LABEL_ID = {
+    "Marital Status": "Status Pernikahan",
+    "Application mode": "Jalur Pendaftaran",
+    "Application order": "Urutan Pilihan Program Studi",
+    "Course": "Program Studi",
+    "Daytime/evening attendance": "Waktu Perkuliahan",
+    "Previous qualification": "Pendidikan Sebelumnya",
+    "Previous qualification (grade)": "Nilai Pendidikan Sebelumnya",
+    "Nacionality": "Kewarganegaraan",
+    "Mother's qualification": "Pendidikan Ibu",
+    "Father's qualification": "Pendidikan Ayah",
+    "Mother's occupation": "Pekerjaan Ibu",
+    "Father's occupation": "Pekerjaan Ayah",
+    "Admission grade": "Nilai Seleksi Masuk",
+    "Displaced": "Status Pindah Domisili",
+    "Educational special needs": "Kebutuhan Pendidikan Khusus",
+    "Debtor": "Memiliki Tunggakan",
+    "Tuition fees up to date": "Pembayaran Kuliah Lancar",
+    "Gender": "Jenis Kelamin",
+    "Scholarship holder": "Penerima Beasiswa",
+    "Age at enrollment": "Usia Saat Masuk Kuliah",
+    "International": "Mahasiswa Internasional",
+
+    "Curricular units 1st sem (credited)":
+        "Semester 1 - Kredit Mata Kuliah Diakui",
+    "Curricular units 1st sem (enrolled)":
+        "Semester 1 - Mata Kuliah Diambil",
+    "Curricular units 1st sem (evaluations)":
+        "Semester 1 - Jumlah Evaluasi",
+    "Curricular units 1st sem (approved)":
+        "Semester 1 - Mata Kuliah Lulus",
+    "Curricular units 1st sem (grade)":
+        "Semester 1 - Rata-rata Nilai (0-20)",
+    "Curricular units 1st sem (without evaluations)":
+        "Semester 1 - Tanpa Evaluasi",
+
+    "Curricular units 2nd sem (credited)":
+        "Semester 2 - Kredit Mata Kuliah Diakui",
+    "Curricular units 2nd sem (enrolled)":
+        "Semester 2 - Mata Kuliah Diambil",
+    "Curricular units 2nd sem (evaluations)":
+        "Semester 2 - Jumlah Evaluasi",
+    "Curricular units 2nd sem (approved)":
+        "Semester 2 - Mata Kuliah Lulus",
+    "Curricular units 2nd sem (grade)":
+        "Semester 2 - Rata-rata Nilai (0-20)",
+    "Curricular units 2nd sem (without evaluations)":
+        "Semester 2 - Tanpa Evaluasi",
+
+    "Unemployment rate": "Tingkat Pengangguran",
+    "Inflation rate": "Tingkat Inflasi",
+    "GDP": "Indikator PDB"
+}
+
+KATEGORI_ID = {
+    "Marital Status": {
+        1: "Belum Menikah",
+        2: "Menikah",
+        3: "Duda/Janda",
+        4: "Bercerai",
+        5: "Hidup Bersama",
+        6: "Berpisah Secara Hukum"
+    },
+    "Gender": {
+        0: "Perempuan",
+        1: "Laki-laki"
+    },
+    "Scholarship holder": {
+        0: "Tidak",
+        1: "Ya"
+    },
+    "Debtor": {
+        0: "Tidak",
+        1: "Ya"
+    },
+    "Tuition fees up to date": {
+        0: "Tidak",
+        1: "Ya"
+    },
+    "Daytime/evening attendance": {
+        0: "Kuliah Malam",
+        1: "Kuliah Siang"
+    },
+    "Displaced": {
+        0: "Tidak",
+        1: "Ya"
+    },
+    "Educational special needs": {
+        0: "Tidak",
+        1: "Ya"
+    },
+    "International": {
+        0: "Tidak",
+        1: "Ya"
+    },
+    "Course": {
+        9500: "Keperawatan"
+    }
+}
+
+STATUS = {
+    "Dropout": "Berhenti Kuliah (Dropout)",
+    "Enrolled": "Masih Terdaftar (Enrolled)",
+    "Graduate": "Lulus (Graduate)"
+}
+
+
+def format_option(column, value):
+    meaning = KATEGORI_ID.get(
+        column, {}
+    ).get(value)
+
+    if meaning:
+        return f"{value} - {meaning}"
+
+    return f"Kode {value}"
+
+
+def default_profile():
+    result = {}
+
+    for column in feature_columns:
+        series = reference_X[column]
+
+        if column in categorical_features + binary_features:
+            result[column] = series.mode().iloc[0]
+
+        elif pd.api.types.is_integer_dtype(series):
+            result[column] = int(round(series.median()))
+
+        else:
+            result[column] = float(series.median())
+
+    return result
+
+
+def show_result(prediction, probabilities):
+    status = str(prediction)
+    text = STATUS.get(status, status)
+
+    if status == "Dropout":
+        st.error(f"🔴 Prediksi: {text}")
+
+    elif status == "Graduate":
+        st.success(f"🟢 Prediksi: {text}")
+
+    else:
+        st.info(f"🟡 Prediksi: {text}")
+
+    result_df = pd.DataFrame({
+        "Status Akademik": [
+            STATUS.get(str(c), str(c))
+            for c in label_encoder.classes_
+        ],
+        "Probabilitas (%)": (
+            probabilities * 100
+        ).round(2)
+    })
+
+    st.markdown("### Probabilitas Setiap Kelas")
+
+    st.bar_chart(
+        result_df.set_index("Status Akademik")
+    )
+
+    st.dataframe(
+        result_df,
+        use_container_width=True,
+        hide_index=True
+    )
 
 
 # ==========================================
-# 4. HEADER APLIKASI
+# 5. HEADER
 # ==========================================
 
-st.title(
-    "🎓 Student Dropout & Academic Success Prediction"
+st.title("🎓 Prediksi Status Akademik Mahasiswa")
+
+st.write(
+    "Aplikasi Deep Learning untuk memprediksi "
+    "status akademik mahasiswa berdasarkan "
+    "karakteristik dan performa akademik."
 )
-
-st.markdown("""
-Aplikasi Machine Learning untuk memprediksi status akademik
-mahasiswa berdasarkan karakteristik demografis, informasi
-pendaftaran, dan performa akademik.
-""")
 
 st.divider()
 
 col1, col2, col3 = st.columns(3)
 
-with col1:
-    st.metric("Model", bundle["model_name"])
-
-with col2:
-    st.metric("Jumlah Fitur", len(feature_columns))
-
-with col3:
-    st.metric("Jumlah Kelas", len(target_classes))
+col1.metric("Model Aktif", "ANN (Deep Learning)")
+col2.metric("Jumlah Fitur", len(feature_columns))
+col3.metric("Jumlah Kelas", len(label_encoder.classes_))
 
 st.divider()
 
 
 # ==========================================
-# 5. TAB APLIKASI
+# 6. TAB APLIKASI
 # ==========================================
 
 tab1, tab2 = st.tabs([
-    "🧑‍🎓 Single Prediction",
-    "📂 Batch Prediction"
+    "🧑‍🎓 Prediksi Mahasiswa",
+    "📂 Prediksi Banyak Mahasiswa"
 ])
 
 
 # ==========================================
-# 6. SINGLE PREDICTION
+# 7. PREDIKSI CEPAT
 # ==========================================
 
 with tab1:
 
-    st.subheader("Prediksi Status Akademik Mahasiswa")
-
-    # ======================================
-    # 6.1 PREDIKSI CEPAT
-    # ======================================
-
-    st.markdown("### ⚡ Prediksi Cepat Mahasiswa")
-
-    st.write(
-        "Masukkan nama dan nilai akademik mahasiswa. "
-        "Sistem akan memprediksi status akademik "
-        "menggunakan model Machine Learning."
-    )
+    st.subheader("⚡ Prediksi Cepat Mahasiswa")
 
     st.info(
-        "Mode simulasi: pengguna mengisi empat indikator "
-        "akademik. Sebanyak 32 fitur lainnya menggunakan "
-        "nilai median atau modus dari dataset referensi."
+        "Masukkan 4 indikator akademik. "
+        "Sebanyak 32 fitur lainnya menggunakan "
+        "median atau modus dataset."
     )
 
     with st.form("form_prediksi_cepat"):
 
         nama = st.text_input(
-            "👤 Nama Mahasiswa",
+            "Nama Mahasiswa",
             value="Mahasiswa 1"
         )
 
-        col1, col2 = st.columns(2)
+        kiri, kanan = st.columns(2)
 
-        with col1:
-
-            nilai_sem1 = st.number_input(
-                "📘 Rata-rata Nilai Semester 1",
+        with kiri:
+            nilai1 = st.number_input(
+                "Nilai Semester 1 (0-20)",
                 min_value=0.0,
                 max_value=20.0,
                 value=12.0,
                 step=0.5
             )
 
-            lulus_sem1 = st.number_input(
-                "✅ Mata Kuliah Lulus Semester 1",
+            lulus1 = st.number_input(
+                "Mata Kuliah Lulus Semester 1",
                 min_value=0,
-                value=5,
-                step=1
+                value=5
             )
 
-        with col2:
-
-            nilai_sem2 = st.number_input(
-                "📗 Rata-rata Nilai Semester 2",
+        with kanan:
+            nilai2 = st.number_input(
+                "Nilai Semester 2 (0-20)",
                 min_value=0.0,
                 max_value=20.0,
                 value=10.0,
                 step=0.5
             )
 
-            lulus_sem2 = st.number_input(
-                "✅ Mata Kuliah Lulus Semester 2",
+            lulus2 = st.number_input(
+                "Mata Kuliah Lulus Semester 2",
                 min_value=0,
-                value=4,
-                step=1
+                value=4
             )
 
-        prediksi_cepat = st.form_submit_button(
+        submit_cepat = st.form_submit_button(
             "🔍 Prediksi Status Mahasiswa",
             use_container_width=True
         )
 
-    if prediksi_cepat:
+    if submit_cepat:
 
-        # Membuat profil default dari dataset
-        data_input = {}
+        data = default_profile()
 
-        for kolom in feature_columns:
+        data["Curricular units 1st sem (grade)"] = nilai1
+        data["Curricular units 1st sem (approved)"] = lulus1
 
-            if kolom in categorical_features + binary_features:
+        data["Curricular units 2nd sem (grade)"] = nilai2
+        data["Curricular units 2nd sem (approved)"] = lulus2
 
-                data_input[kolom] = (
-                    reference_X[kolom].mode().iloc[0]
-                )
-
-            else:
-
-                median_value = reference_X[kolom].median()
-
-                if pd.api.types.is_integer_dtype(
-                    reference_X[kolom]
-                ):
-                    data_input[kolom] = int(
-                        round(median_value)
-                    )
-                else:
-                    data_input[kolom] = float(
-                        median_value
-                    )
-
-        # Menggunakan nilai yang dimasukkan pengguna
-        data_input[
-            "Curricular units 1st sem (grade)"
-        ] = nilai_sem1
-
-        data_input[
-            "Curricular units 2nd sem (grade)"
-        ] = nilai_sem2
-
-        data_input[
-            "Curricular units 1st sem (approved)"
-        ] = lulus_sem1
-
-        data_input[
-            "Curricular units 2nd sem (approved)"
-        ] = lulus_sem2
-
-        # Membentuk dataframe dengan 36 fitur
         input_df = pd.DataFrame(
-            [data_input],
+            [data],
             columns=feature_columns
         )
 
-        # Menjalankan prediksi
-        hasil_prediksi = model.predict(input_df)[0]
-
-        probabilitas = model.predict_proba(
-            input_df
-        )[0]
-
-        kelas = getattr(
-            model,
-            "classes_",
-            target_classes
-        )
-
-        # ======================================
-        # MENAMPILKAN HASIL
-        # ======================================
-
-        st.divider()
-
-        st.subheader(
-            f"📊 Hasil Prediksi: {nama}"
-        )
-
-        a, b = st.columns(2)
-
-        with a:
-            st.metric(
-                "Nilai Semester 1",
-                nilai_sem1
+        try:
+            predictions, probabilities = predict_ann(
+                input_df
             )
 
-            st.metric(
-                "Mata Kuliah Lulus Semester 1",
-                lulus_sem1
+            st.subheader(f"Hasil Prediksi: {nama}")
+
+            show_result(
+                predictions[0],
+                probabilities[0]
             )
 
-        with b:
-            st.metric(
-                "Nilai Semester 2",
-                nilai_sem2
+            st.caption(
+                "Mode simulasi dengan empat input. "
+                "Prediksi bukan kepastian status akademik."
             )
 
-            st.metric(
-                "Mata Kuliah Lulus Semester 2",
-                lulus_sem2
-            )
-
-        st.markdown("### 🎯 Status Akademik")
-
-        if hasil_prediksi == "Dropout":
-
-            st.error(
-                "🔴 HASIL PREDIKSI: DROPOUT"
-            )
-
-            st.write(
-                "Berdasarkan profil yang disimulasikan, "
-                "model memprediksi mahasiswa berada "
-                "pada kategori Dropout."
-            )
-
-        elif hasil_prediksi == "Graduate":
-
-            st.success(
-                "🟢 HASIL PREDIKSI: GRADUATE"
-            )
-
-            st.write(
-                "Berdasarkan profil yang disimulasikan, "
-                "model memprediksi mahasiswa berada "
-                "pada kategori Graduate."
-            )
-
-        else:
-
-            st.info(
-                "🟡 HASIL PREDIKSI: ENROLLED"
-            )
-
-            st.write(
-                "Berdasarkan profil yang disimulasikan, "
-                "model memprediksi mahasiswa berada "
-                "pada kategori Enrolled."
-            )
-
-        # ======================================
-        # PROBABILITAS PREDIKSI
-        # ======================================
-
-        hasil_df = pd.DataFrame({
-            "Status Akademik": kelas,
-            "Probabilitas (%)": (
-                probabilitas * 100
-            ).round(2)
-        })
-
-        st.markdown(
-            "### 📈 Probabilitas Setiap Kelas"
-        )
-
-        st.bar_chart(
-            hasil_df.set_index(
-                "Status Akademik"
-            )
-        )
-
-        st.dataframe(
-            hasil_df,
-            use_container_width=True,
-            hide_index=True
-        )
-
-        st.caption(
-            "Hasil merupakan prediksi statistik "
-            "berdasarkan empat input akademik dan "
-            "32 fitur dengan nilai asumsi. "
-            "Prediksi bukan kepastian status mahasiswa. "
-            "Skala nilai yang digunakan adalah 0 sampai 20."
-        )
+        except Exception as e:
+            st.error(f"Prediksi gagal: {e}")
 
     st.divider()
 
     # ======================================
-    # 6.2 PREDIKSI MANUAL (36 FITUR)
+    # 8. PREDIKSI MANUAL
     # ======================================
 
-    st.markdown("### 📝 Prediksi Manual")
-
-    st.info(
-        "Masukkan informasi mahasiswa pada seluruh fitur. "
-        "Nilai awal diambil dari median atau kategori "
-        "yang paling sering muncul pada dataset."
-    )
+    st.subheader("📝 Prediksi Manual (36 Fitur)")
 
     with st.expander(
-        "Buka Form Prediksi Lengkap (36 Fitur)"
+        "Buka Form Prediksi Lengkap"
     ):
 
-        with st.form("prediction_form"):
+        with st.form("form_manual"):
 
-            input_values = {}
+            values = {}
+            cols = st.columns(2)
 
-            columns = st.columns(2)
+            for i, feature in enumerate(feature_columns):
 
-            for i, col in enumerate(feature_columns):
+                with cols[i % 2]:
 
-                with columns[i % 2]:
+                    series = reference_X[feature]
+                    label = LABEL_ID.get(feature, feature)
 
-                    # Fitur kategorikal
-                    if col in categorical_features:
+                    if feature in categorical_features + binary_features:
 
                         options = sorted(
-                            reference_X[col]
-                            .dropna()
-                            .unique()
-                            .tolist()
+                            series.dropna().unique().tolist()
                         )
 
-                        default_value = (
-                            reference_X[col]
-                            .mode()
-                            .iloc[0]
-                        )
+                        default = series.mode().iloc[0]
 
-                        default_index = options.index(
-                            default_value
-                        )
-
-                        input_values[col] = st.selectbox(
-                            col,
+                        values[feature] = st.selectbox(
+                            label,
                             options=options,
-                            index=default_index,
+                            index=options.index(default),
+                            format_func=lambda v, f=feature:
+                                format_option(f, v),
                             key=f"cat_{i}"
                         )
 
-                    # Fitur biner
-                    elif col in binary_features:
+                    elif pd.api.types.is_integer_dtype(series):
 
-                        options = sorted(
-                            reference_X[col]
-                            .dropna()
-                            .unique()
-                            .tolist()
+                        values[feature] = st.number_input(
+                            label,
+                            min_value=int(series.min()),
+                            max_value=int(series.max()),
+                            value=int(round(series.median())),
+                            step=1,
+                            key=f"num_{i}"
                         )
 
-                        default_value = (
-                            reference_X[col]
-                            .mode()
-                            .iloc[0]
-                        )
-
-                        default_index = options.index(
-                            default_value
-                        )
-
-                        input_values[col] = st.selectbox(
-                            col,
-                            options=options,
-                            index=default_index,
-                            key=f"bin_{i}"
-                        )
-
-                    # Fitur numerik
                     else:
 
-                        series = reference_X[col]
+                        values[feature] = st.number_input(
+                            label,
+                            min_value=float(series.min()),
+                            max_value=float(series.max()),
+                            value=float(series.median()),
+                            step=0.1,
+                            key=f"num_{i}"
+                        )
 
-                        if pd.api.types.is_integer_dtype(series):
-
-                            min_value = int(series.min())
-                            max_value = int(series.max())
-
-                            default_value = int(
-                                round(series.median())
-                            )
-
-                            input_values[col] = st.number_input(
-                                col,
-                                min_value=min_value,
-                                max_value=max_value,
-                                value=default_value,
-                                step=1,
-                                key=f"num_{i}"
-                            )
-
-                        else:
-
-                            min_value = float(series.min())
-                            max_value = float(series.max())
-
-                            default_value = float(
-                                series.median()
-                            )
-
-                            input_values[col] = st.number_input(
-                                col,
-                                min_value=min_value,
-                                max_value=max_value,
-                                value=default_value,
-                                step=0.1,
-                                key=f"num_{i}"
-                            )
-
-            submitted = st.form_submit_button(
+            submit_manual = st.form_submit_button(
                 "🔍 Prediksi Status Akademik"
             )
 
-    if submitted:
+    if submit_manual:
 
         input_df = pd.DataFrame(
-            [input_values],
+            [values],
             columns=feature_columns
         )
 
-        prediction = model.predict(input_df)[0]
-
-        probabilities = model.predict_proba(
-            input_df
-        )[0]
-
-        st.divider()
-
-        st.subheader("Hasil Prediksi Manual")
-
-        if prediction == "Dropout":
-
-            st.error(
-                "Prediksi Status: DROPOUT"
+        try:
+            predictions, probabilities = predict_ann(
+                input_df
             )
 
-        elif prediction == "Graduate":
+            st.subheader("Hasil Prediksi Manual")
 
-            st.success(
-                "Prediksi Status: GRADUATE"
+            show_result(
+                predictions[0],
+                probabilities[0]
             )
 
-        else:
-
-            st.info(
-                "Prediksi Status: ENROLLED"
-            )
-
-        probability_classes = getattr(
-            model,
-            "classes_",
-            target_classes
-        )
-
-        probability_df = pd.DataFrame({
-            "Status Akademik": probability_classes,
-            "Probabilitas (%)": probabilities * 100
-        })
-
-        st.markdown(
-            "### Probabilitas Setiap Kelas"
-        )
-
-        st.bar_chart(
-            probability_df.set_index(
-                "Status Akademik"
-            )
-        )
-
-        st.dataframe(
-            probability_df.round(2),
-            use_container_width=True,
-            hide_index=True
-        )
+        except Exception as e:
+            st.error(f"Prediksi gagal: {e}")
 
 
 # ==========================================
-# 7. BATCH PREDICTION
+# 9. BATCH PREDICTION
 # ==========================================
 
 with tab2:
 
-    st.subheader(
-        "Prediksi Banyak Mahasiswa"
+    st.subheader("📂 Prediksi Banyak Mahasiswa")
+
+    st.write(
+        "Upload CSV berisi 36 kolom fitur asli "
+        "dengan pemisah titik koma (;)."
     )
 
-    st.write("""
-    Upload file CSV yang berisi data mahasiswa
-    dengan 36 kolom fitur sesuai struktur
-    dataset pelatihan.
-    """)
-
-    uploaded_file = st.file_uploader(
-        "Upload Dataset CSV",
+    uploaded = st.file_uploader(
+        "Pilih File CSV",
         type=["csv"]
     )
 
-    if uploaded_file is not None:
+    if uploaded is not None:
 
         try:
-
             batch_df = pd.read_csv(
-                uploaded_file,
+                uploaded,
                 sep=";",
                 skipinitialspace=True
             )
 
             batch_df.columns = (
-                batch_df.columns
-                .astype(str)
-                .str.strip()
+                batch_df.columns.astype(str).str.strip()
             )
-
-            st.write("Preview Dataset:")
 
             st.dataframe(
                 batch_df.head(),
                 use_container_width=True
             )
 
-            # Pencocokan nama kolom
-            column_lookup = {
-                col.strip().casefold(): col
+            lookup = {
+                col.casefold(): col
                 for col in batch_df.columns
             }
 
             missing = [
                 col for col in feature_columns
-                if col.strip().casefold()
-                not in column_lookup
+                if col.casefold() not in lookup
             ]
 
             if missing:
-
                 st.error(
-                    f"Kolom berikut tidak ditemukan: {missing}"
+                    f"Kolom tidak ditemukan: {missing}"
                 )
 
             else:
 
                 X_batch = batch_df[
                     [
-                        column_lookup[
-                            col.strip().casefold()
-                        ]
+                        lookup[col.casefold()]
                         for col in feature_columns
                     ]
                 ].copy()
 
                 X_batch.columns = feature_columns
 
-                # Mengubah data menjadi numerik
                 for col in feature_columns:
-
                     X_batch[col] = pd.to_numeric(
                         X_batch[col],
                         errors="coerce"
                     )
 
-                invalid_rows = X_batch.isna().any(
-                    axis=1
-                )
-
-                if invalid_rows.any():
+                if X_batch.isna().any().any():
 
                     st.error(
-                        f"Ditemukan {invalid_rows.sum()} "
-                        "baris yang memiliki nilai kosong "
-                        "atau bukan angka. "
-                        "Perbaiki data sebelum prediksi."
+                        "CSV memiliki nilai kosong atau "
+                        "data bukan angka."
                     )
 
-                else:
+                elif st.button("🚀 Jalankan Prediksi"):
 
-                    unknown_categories = []
+                    predictions, probabilities = predict_ann(
+                        X_batch
+                    )
 
-                    for col in categorical_features:
+                    results = batch_df.copy()
 
-                        known_values = set(
-                            reference_X[col]
-                            .dropna()
-                            .unique()
-                        )
+                    results["Prediksi_Status"] = [
+                        STATUS.get(str(p), str(p))
+                        for p in predictions
+                    ]
 
-                        new_values = (
-                            set(X_batch[col].unique())
-                            - known_values
-                        )
-
-                        if new_values:
-
-                            unknown_categories.append(
-                                f"{col}: {new_values}"
-                            )
-
-                    if unknown_categories:
-
-                        st.warning(
-                            "Terdapat kode kategori yang "
-                            "tidak ditemukan dalam data "
-                            "training. OneHotEncoder akan "
-                            "menangani kategori tersebut "
-                            "sebagai kategori tidak dikenal."
-                        )
-
-                    if st.button(
-                        "🚀 Jalankan Prediksi"
+                    for i, label in enumerate(
+                        label_encoder.classes_
                     ):
-
-                        predictions = model.predict(
-                            X_batch
-                        )
-
-                        probabilities = (
-                            model.predict_proba(
-                                X_batch
-                            )
-                        )
-
-                        results = batch_df.copy()
-
                         results[
-                            "Predicted_Status"
-                        ] = predictions
+                            f"Probabilitas_{label}"
+                        ] = probabilities[:, i]
 
-                        probability_classes = getattr(
-                            model,
-                            "classes_",
-                            target_classes
-                        )
+                    st.success(
+                        f"Prediksi berhasil untuk "
+                        f"{len(results)} mahasiswa!"
+                    )
 
-                        for i, class_name in enumerate(
-                            probability_classes
-                        ):
+                    st.dataframe(
+                        results,
+                        use_container_width=True
+                    )
 
-                            results[
-                                f"Probability_{class_name}"
-                            ] = probabilities[:, i]
+                    csv = results.to_csv(
+                        index=False,
+                        sep=";"
+                    ).encode("utf-8")
 
-                        st.success(
-                            "Prediksi berhasil untuk "
-                            f"{len(results)} mahasiswa!"
-                        )
-
-                        st.dataframe(
-                            results,
-                            use_container_width=True
-                        )
-
-                        csv = results.to_csv(
-                            index=False,
-                            sep=";"
-                        ).encode("utf-8")
-
-                        st.download_button(
-                            label="📥 Download Hasil Prediksi",
-                            data=csv,
-                            file_name="student_prediction_results.csv",
-                            mime="text/csv"
-                        )
+                    st.download_button(
+                        "📥 Unduh Hasil Prediksi",
+                        data=csv,
+                        file_name="hasil_prediksi_mahasiswa.csv",
+                        mime="text/csv"
+                    )
 
         except Exception as e:
-
-            st.error(
-                "Terjadi kesalahan saat membaca "
-                f"atau memproses CSV: {e}"
-            )
+            st.error(f"Gagal memproses CSV: {e}")
 
 
 # ==========================================
-# 8. FOOTER
+# 10. FOOTER
 # ==========================================
 
 st.divider()
 
 st.caption(
-    "Student Dropout and Academic Success Prediction | "
-    "Machine Learning & Deep Learning Education Project"
+    "Student Dropout Prediction | "
+    "Model Artificial Neural Network (ANN)"
 )
