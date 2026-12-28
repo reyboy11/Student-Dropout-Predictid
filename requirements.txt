@@ -7,3 +7,4 @@ scipy==1.15.3
 joblib==1.5.3
 tensorflow==2.16.1
 keras==3.3.3
+pyarrow==17.0.0
